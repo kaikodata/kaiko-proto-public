@@ -101,6 +101,43 @@ message IndexResponse {
   IndexSessionDetector session_detector = 2;
   // Normalized trading status of the freshest NBBO backing this index.
   IndexTradingStatus trading_status = 3;
+  // Whether Kaiko publishes this rate's price. HALTED: the index carries no percentages.
+  IndexKaikoStatus kaiko_status = 4;
+  // Why and since when the price is withheld. Set only when HALTED.
+  IndexQuarantine quarantine = 5;
+}
+
+// IndexKaikoStatus is Kaiko's decision to publish the rate's price, apart from the
+// venue's trading status.
+enum IndexKaikoStatus {
+  // Not set: read as OPEN.
+  INDEX_KAIKO_STATUS_UNKNOWN = 0;
+  // Published as usual; an empty price is an ordinary gap.
+  INDEX_KAIKO_STATUS_OPEN = 1;
+  // Kaiko withheld the price.
+  INDEX_KAIKO_STATUS_HALTED = 2;
+}
+
+// IndexQuarantineCause is why Kaiko withheld a price.
+enum IndexQuarantineCause {
+  // Not set.
+  INDEX_QUARANTINE_CAUSE_UNKNOWN = 0;
+  // Held by Kaiko operations.
+  INDEX_QUARANTINE_CAUSE_HELD = 1;
+  // Held by Kaiko's automatic check: an implausible jump.
+  INDEX_QUARANTINE_CAUSE_AUTO = 2;
+  // Invalid price, on this tick only.
+  INDEX_QUARANTINE_CAUSE_INVALID = 3;
+  // A rate this one is built on, or its fallback, is held.
+  INDEX_QUARANTINE_CAUSE_UPSTREAM = 4;
+}
+
+// IndexQuarantine says why and since when a price is withheld, never the price itself.
+message IndexQuarantine {
+  // Why the price is withheld.
+  IndexQuarantineCause cause = 1;
+  // When the halt started.
+  google.protobuf.Timestamp since = 2;
 }
 
 // IndexTradingStatus is the normalized trading status of the instrument
@@ -745,6 +782,17 @@ message ForexRatesResponse {
   google.protobuf.Timestamp ts_event = 3;
   // Composition details showing underlying and FX rate components.
   ForexRatesComposition composition = 4;
+  // Session detection method of the underlying rate. Absent: no session was stamped
+  // on this rate. UNKNOWN: it has one that could not be determined.
+  optional IndexSessionDetector session_detector = 5;
+  // Trading status of the freshest NBBO backing the underlying rate. Absent: no
+  // session was stamped on this rate.
+  optional IndexTradingStatus trading_status = 6;
+  // Whether Kaiko publishes this rate's price. HALTED: no price, because the rate,
+  // its underlying or its FX leg is withheld.
+  IndexKaikoStatus kaiko_status = 7;
+  // Why and since when the price is withheld. Set only when HALTED.
+  IndexQuarantine quarantine = 8;
 }
 
 // ForexRatesComposition describes the components of a forex converted rate.
@@ -1191,6 +1239,11 @@ message ContinuousRateResponse {
   google.protobuf.Timestamp ts_event = 12;
   // Tick sequence identifier. Sortable in lexicographic order.
   string sequence_id = 13;
+  // Whether Kaiko publishes this rate's price. HALTED: no price, because a source is
+  // withheld. OPEN when the rate moved off a withheld source.
+  IndexKaikoStatus kaiko_status = 15;
+  // Why and since when the price is withheld. Set only when HALTED.
+  IndexQuarantine quarantine = 16;
 }
 
 // ContinuousRateEquitySource is the spot or perps per-source block: what its upstream
